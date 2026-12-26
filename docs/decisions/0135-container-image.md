@@ -24,5 +24,4 @@ static (`CGO_ENABLED=0`), embeds the web UI and needs no runtime files, so an im
 
 ## Consequences
 - The Dockerfile is a new thing to keep working: `make dist` and the image share the build flags, so a change to one needs the other checked.
-- Rackward must be reachable from the container to the devices it reads (LLDP-free: it only uses IP, SNMP and the vendor APIs), so host
-  networking is not needed, but the container network must route to the lab's VLANs.
+- The container network must route to the devices Rackward reads (the lab's VLANs); how that is arranged is up to the user's Docker or Kubernetes setup.
