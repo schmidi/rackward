@@ -155,6 +155,19 @@ make build && sudo bash deploy/install.sh --binary ./rackward   # this host
 bash deploy/proxmox-lxc.sh --binary ./rackward                  # on a Proxmox host, with deploy/ copied there
 ```
 
+### As a container
+A `Dockerfile` builds the same static binary into a small distroless image (UID 65532, no shell). No image is published yet, so build it yourself:
+
+```sh
+docker build -t rackward --build-arg VERSION=v$(cat VERSION) .
+docker run -d --name rackward -p 8080:8080 -p 5514:5514/udp -p 5514:5514/tcp \
+  -v rackward-data:/data -v ./config.yaml:/config/config.yaml:ro --env-file rackward.env rackward
+```
+
+Set `storage.path: /data/rackward.db` in `config.yaml`. The container also runs with `--read-only --cap-drop ALL`;
+the health endpoint is `GET /healthz`. For ICMP service checks allow unprivileged ping for the container's group
+(`net.ipv4.ping_group_range`) or add `CAP_NET_RAW`. See [decision 0135](docs/decisions/0135-container-image.md).
+
 ### Then
 1. Open the printed address and create your admin account (the first visitor does, so do it right away).
 2. On the **Sources** page, add each source with a read-only account. Credentials are stored

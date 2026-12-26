@@ -1,0 +1,17 @@
+.git
+.github
+Dockerfile
+.dockerignore
+dist
+rackward
+config.yaml
+config.local.yaml
+*.env
+*.db
+*.db-*
+lab/*
+!lab/README.md
+testdata/**/raw
+web/node_modules
+web/dist/*
+!web/dist/.gitkeep

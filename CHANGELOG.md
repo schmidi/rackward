@@ -6,6 +6,10 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Container image.** A `Dockerfile` builds Rackward into a distroless image that runs as a non-root user, read-only (decision 0135). The native install is unchanged.
+
 ## v1.21.0 — 2026-12-26
 
 - **When will it be full?** Health → *Disk space* says "Full in about 3 weeks" under the bar of every pool, storage and guest disk that is growing. What will be
