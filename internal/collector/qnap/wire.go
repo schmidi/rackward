@@ -125,6 +125,7 @@ type Pool struct {
 type VolumePool struct {
 	Volume string `xml:"vol_no" json:"volume"`
 	Pool   string `xml:"poolID" json:"pool"`
+	Thin   string `xml:"thin_volume" json:"thin,omitempty"` // "yes": its room comes out of the pool as it fills
 }
 
 // poolRows is every disk_manage.cgi answer read here.

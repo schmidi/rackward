@@ -11,15 +11,18 @@
   "volumes": [
     {
       "volume": "1",
-      "pool": "1"
+      "pool": "1",
+      "thin": "yes"
     },
     {
       "volume": "2",
-      "pool": "1"
+      "pool": "1",
+      "thin": "yes"
     },
     {
       "volume": "3",
-      "pool": "1"
+      "pool": "1",
+      "thin": "yes"
     }
   ]
 }

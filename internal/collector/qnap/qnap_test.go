@@ -97,6 +97,22 @@ func TestParse(t *testing.T) {
 	}
 }
 
+// A thick volume has its room already: a pool that is all handed out doesn't fill it.
+func TestThickVolumeInFullPool(t *testing.T) {
+	raw := load(t)
+	raw[FilePools] = []byte(`{"pools":[{"id":"1","status":"0","capacity":"1000","allocated":"1000","free":"0"}],
+"volumes":[{"volume":"1","pool":"1","thin":"no"}]}`)
+	snap, err := Parse("nas-03", raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, h := range snap.Health {
+		if h.Kind == model.HealthStorage && h.Name == "media" && int(*h.UsedPct) != 40 {
+			t.Errorf("media is %v%% full", *h.UsedPct)
+		}
+	}
+}
+
 func TestOnlyReads(t *testing.T) {
 	for _, r := range []string{readSystem, readUpdate, readVolumes, readDisks, readPoolIndex, readVolumeIndex, readPool + "1"} {
 		if !allowed(r) {

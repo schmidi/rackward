@@ -206,10 +206,11 @@ func parseVolumes(snap *collector.Snapshot, raw collector.Raw, pools *Pools, poo
 	if err != nil || u == nil {
 		return err
 	}
-	poolOf := map[string]string{}
+	poolOf, thin := map[string]string{}, map[string]bool{}
 	if pools != nil {
 		for _, v := range pools.Volumes {
 			poolOf[v.Volume] = v.Pool
+			thin[v.Volume] = v.Thin == "yes"
 		}
 	}
 	sizes := map[string]VolumeUse{}
@@ -236,8 +237,9 @@ func parseVolumes(snap *collector.Snapshot, raw collector.Raw, pools *Pools, poo
 			continue
 		}
 		used := total - free
-		// A thin volume reports room its pool no longer has.
-		if f, ok := poolFree[pool]; ok {
+		// A thin volume reports room its pool no longer has. A thick one has its
+		// room already, so a pool that is all handed out says nothing about it.
+		if f, ok := poolFree[pool]; ok && thin[v.ID] {
 			free = min(free, f)
 		}
 		// size is what the volume can hold now, so the fill level and the forecast agree.
