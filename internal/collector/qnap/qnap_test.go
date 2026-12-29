@@ -97,6 +97,28 @@ func TestParse(t *testing.T) {
 	}
 }
 
+// On QTS a pool is handed out to thick volumes: that isn't how full it is. One
+// thin volume in it and it is again.
+func TestPoolFill(t *testing.T) {
+	for _, tc := range []struct {
+		second string
+		filled bool
+	}{{"qnap_thick", false}, {"qnap_thin", true}} {
+		raw := load(t)
+		raw[FilePools] = []byte(`{"pools":[{"id":"1","status":"0","capacity":"1000","allocated":"1000","free":"0"}],
+"volumes":[{"volume":"1","pool":"1","type":"qnap_thick"},{"volume":"2","pool":"1","type":"` + tc.second + `"}]}`)
+		snap, err := Parse("nas-03", raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, h := range snap.Health {
+			if h.Kind == model.HealthPool && (h.UsedPct != nil) != tc.filled {
+				t.Errorf("%s: pool %+v", tc.second, h)
+			}
+		}
+	}
+}
+
 // A thick volume has its room already: a pool that is all handed out doesn't fill it.
 func TestThickVolumeInFullPool(t *testing.T) {
 	raw := load(t)

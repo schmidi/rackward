@@ -170,12 +170,25 @@ func state(h *model.Health, what, code string) {
 	h.Reasons = append(h.Reasons, what+" status "+strings.TrimSpace(code))
 }
 
+// thickOnly: the pools whose volumes are all thick. How much of such a pool is
+// handed out to them says nothing about how full it is.
+func thickOnly(p *Pools) map[string]bool {
+	out := map[string]bool{}
+	for _, v := range p.Volumes {
+		if seen, ok := out[v.Pool]; !ok || seen {
+			out[v.Pool] = v.thick()
+		}
+	}
+	return out
+}
+
 // parsePools adds one health item per pool and returns each pool's free bytes.
 func parsePools(snap *collector.Snapshot, p *Pools) map[string]float64 {
 	free := map[string]float64{}
 	if p == nil {
 		return free
 	}
+	thick := thickOnly(p)
 	for _, x := range p.Pools {
 		h := model.Health{DeviceKey: devKey, Kind: model.HealthPool, Name: "pool" + x.ID, Source: Kind, Status: model.HealthOK,
 			Partial: x.Status == "", Detail: map[string]any{"state": x.Status}}
@@ -184,7 +197,10 @@ func parsePools(snap *collector.Snapshot, p *Pools) map[string]float64 {
 		used, okUsed := num(x.Used)
 		if okSize && size > 0 {
 			h.Detail["size"] = size
-			if okUsed {
+			switch {
+			case okUsed && thick[x.ID]:
+				h.Detail["allocated"] = used
+			case okUsed:
 				pct := used / size * 100
 				h.UsedPct = &pct
 				h.Detail["used"] = used
@@ -210,7 +226,7 @@ func parseVolumes(snap *collector.Snapshot, raw collector.Raw, pools *Pools, poo
 	if pools != nil {
 		for _, v := range pools.Volumes {
 			poolOf[v.Volume] = v.Pool
-			thin[v.Volume] = v.Thin == "yes"
+			thin[v.Volume] = v.thin()
 		}
 	}
 	sizes := map[string]VolumeUse{}

@@ -125,8 +125,15 @@ type Pool struct {
 type VolumePool struct {
 	Volume string `xml:"vol_no" json:"volume"`
 	Pool   string `xml:"poolID" json:"pool"`
-	Thin   string `xml:"thin_volume" json:"thin,omitempty"` // "yes": its room comes out of the pool as it fills
+	Thin   string `xml:"thin_volume" json:"thin,omitempty"` // "yes" or "no"; QTS doesn't send it
+	Type   string `xml:"lv_type" json:"type,omitempty"`     // "qnap_thin", "qnap_thick"
 }
+
+// thin: the volume's room comes out of the pool as it fills.
+func (v VolumePool) thin() bool { return v.Thin == "yes" || v.Type == "qnap_thin" }
+
+// thick: the volume has all its room already.
+func (v VolumePool) thick() bool { return v.Thin == "no" || v.Type == "qnap_thick" }
 
 // poolRows is every disk_manage.cgi answer read here.
 type poolRows[T any] struct {
