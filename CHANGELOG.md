@@ -8,6 +8,8 @@ source carries; set it to the new number with the release's section.
 
 ## Unreleased
 
+- **A NAS's shared folders** are listed on its device page, with what each takes and what is still free. Health also
+  says how large a NAS volume is and how much is left.
 - **QNAP,** a new choice on the Sources page (QTS and QuTS hero): the NAS with its ports, processor and memory use,
   volumes, shared folders with their sizes, storage pools, drives and the firmware update it offers. Apps, containers
   and VMs aren't read yet. Built from recorded answers, not tried on a NAS yet: please tell us how it goes on yours.

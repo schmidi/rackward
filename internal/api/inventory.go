@@ -225,6 +225,8 @@ type DeviceDetail struct {
 	HealthBadge *HealthBadge `json:"health_badge,omitempty"`
 	BMC         *BMCRef      `json:"bmc,omitempty"`
 	BMCOf       *BMCHost     `json:"bmc_of,omitempty"`
+	// Shares are a NAS's shared folders or datasets (decision 0184).
+	Shares []FolderDTO `json:"shares,omitempty"`
 	// Wireless is the access point this device is on, or, for an access
 	// point, every device on it.
 	Wireless []WirelessDTO `json:"wireless"`
@@ -694,6 +696,7 @@ func (s *server) device(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	sortHealth(out.Health)
+	out.Shares = s.shares(ctx, d.ID)
 	out.HealthBadge = healthBadges(ix.st)[d.ID]
 	out.ModelName = s.modelName(ctx, d)
 	bmcHosts, bmcCtls := s.bmcIndex(ctx, ix)
