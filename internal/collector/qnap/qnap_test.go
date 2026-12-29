@@ -200,8 +200,8 @@ func (f *fake) server(t *testing.T) *httptest.Server {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
-		switch {
-		case r.URL.Path == pathLogin:
+		switch r.URL.Path {
+		case pathLogin:
 			if r.Method != http.MethodPost || r.URL.RawQuery != "" {
 				t.Error("login must be a POST with nothing in the URL")
 			}
@@ -210,7 +210,7 @@ func (f *fake) server(t *testing.T) *httptest.Server {
 				return
 			}
 			_, _ = w.Write([]byte(root + `<authSid>sid123</authSid></QDocRoot>`))
-		case r.URL.Path == pathLogout:
+		case pathLogout:
 			f.logouts++
 		default:
 			if r.Method != http.MethodGet || r.URL.Query().Get("sid") != "sid123" {
