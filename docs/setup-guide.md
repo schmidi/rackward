@@ -1815,7 +1815,7 @@ collectors:
 
 ## 8b. Kubernetes / K3s
 
-Rackward reads the cluster's nodes, its apps (Deployments, StatefulSets, DaemonSets and the like, not every pod), services and Ingresses. The **Cluster** page shows which
+Rackward reads the cluster's nodes, its apps (Deployments, StatefulSets, DaemonSets and the like, not every pod), services, Ingresses and the Gateway API's `HTTPRoute`s. The **Cluster** page shows which
 name leads to which app and what each app uses (decision 0139). Nodes merge with the VMs or machines they are.
 
 1. **An account that can only read**, on a machine with `kubectl`:
@@ -1824,7 +1824,7 @@ name leads to which app and what each app uses (decision 0139). Nodes merge with
    kubectl create namespace rackward
    kubectl create serviceaccount rackward -n rackward
    kubectl create clusterrole rackward-read --verb=get,list \
-     --resource=nodes,pods,services,deployments.apps,statefulsets.apps,daemonsets.apps,ingresses.networking.k8s.io
+     --resource=nodes,pods,services,deployments.apps,statefulsets.apps,daemonsets.apps,ingresses.networking.k8s.io,gateways.gateway.networking.k8s.io,httproutes.gateway.networking.k8s.io
    kubectl create clusterrolebinding rackward-read --clusterrole=rackward-read --serviceaccount=rackward:rackward
    ```
 
@@ -1861,11 +1861,13 @@ name leads to which app and what each app uses (decision 0139). Nodes merge with
 **Read-only:** GET requests only. Of the apps' environment variables, only names of services in the cluster (`db.apps.svc`) are kept; anything else in them, passwords too, is dropped as the
 answer is decoded.
 
-**Names, ports and certificates** (decision 0143): a name in an Ingress or a Knative domain gets an uptime check and a card on Home once it answers. For that the machine Rackward runs on must
+**Names, ports and certificates** (decision 0143): a name in an Ingress, an `HTTPRoute` or a Knative domain gets an uptime check and a card on Home once it answers. For that the machine Rackward runs on must
 resolve it, as your own computer does, to a private address or your router's; a name that leads to a tunnel or another public proxy isn't checked. For the certificates Rackward connects
 to port 443 of the cluster. A NodePort or LoadBalancer port is checked under its app.
 
-**Not read yet:** Traefik's `IngressRoute`, the Gateway API, volumes. An app that names another one by its short name (`db`) gets no line on the Cluster page.
+**Gateway API** (decision 0185): if you set up the role before, run `kubectl delete clusterrole rackward-read` and the `create clusterrole` line again.
+
+**Not read yet:** Traefik's `IngressRoute`, `GRPCRoute` and `TLSRoute`, volumes. An app that names another one by its short name (`db`) gets no line on the Cluster page.
 
 To take it away: `kubectl delete clusterrolebinding,clusterrole rackward-read; kubectl delete namespace rackward`.
 

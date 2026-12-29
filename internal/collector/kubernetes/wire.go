@@ -275,6 +275,79 @@ type DomainMappingList struct {
 	} `json:"items"`
 }
 
+// GatewayList is GET /apis/gateway.networking.k8s.io/v1/gateways.
+type GatewayList struct {
+	Items []Gateway `json:"items"`
+}
+
+// Gateway is one Gateway: what it listens for, and where.
+type Gateway struct {
+	Metadata ObjectMeta `json:"metadata"`
+	Spec     struct {
+		Listeners []Listener `json:"listeners,omitempty"`
+	} `json:"spec"`
+	Status struct {
+		Addresses []struct {
+			Value string `json:"value,omitempty"`
+		} `json:"addresses,omitempty"`
+	} `json:"status"`
+}
+
+// Listener is one port a Gateway takes requests on; its certificates' names are not read.
+type Listener struct {
+	Name     string `json:"name,omitempty"`
+	Hostname string `json:"hostname,omitempty"`
+	Port     int    `json:"port,omitempty"`
+	Protocol string `json:"protocol,omitempty"`
+}
+
+// HTTPRouteList is GET /apis/gateway.networking.k8s.io/v1/httproutes.
+type HTTPRouteList struct {
+	Items []HTTPRoute `json:"items"`
+}
+
+// HTTPRoute is one HTTPRoute, without its filters and header matches: those may hold tokens.
+type HTTPRoute struct {
+	Metadata ObjectMeta `json:"metadata"`
+	Spec     struct {
+		ParentRefs []ParentRef `json:"parentRefs,omitempty"`
+		Hostnames  []string    `json:"hostnames,omitempty"`
+		Rules      []struct {
+			Matches []struct {
+				Path *struct {
+					Value string `json:"value,omitempty"`
+				} `json:"path,omitempty"`
+			} `json:"matches,omitempty"`
+			BackendRefs []BackendRef `json:"backendRefs,omitempty"`
+		} `json:"rules,omitempty"`
+	} `json:"spec"`
+	Status struct {
+		Parents []struct {
+			ParentRef  ParentRef       `json:"parentRef"`
+			Conditions []NodeCondition `json:"conditions,omitempty"`
+		} `json:"parents,omitempty"`
+	} `json:"status"`
+}
+
+// ParentRef names the Gateway, and maybe the listener, a route hangs on.
+type ParentRef struct {
+	Kind        string `json:"kind,omitempty"`
+	Namespace   string `json:"namespace,omitempty"`
+	Name        string `json:"name" scrub:"name"`
+	SectionName string `json:"sectionName,omitempty"`
+	Port        int    `json:"port,omitempty"`
+}
+
+// BackendRef is where a rule leads.
+type BackendRef struct {
+	Group     string `json:"group,omitempty"`
+	Kind      string `json:"kind,omitempty"`
+	Namespace string `json:"namespace,omitempty"`
+	Name      string `json:"name" scrub:"name"`
+	Port      int    `json:"port,omitempty"`
+	Weight    *int   `json:"weight,omitempty"`
+}
+
 // Traffic is the answer of Prometheus to the one question Rackward asks it.
 type Traffic struct {
 	Data struct {
@@ -306,6 +379,10 @@ func WireType(file string) any {
 		return &WorkloadList{}
 	case FileDomains:
 		return &DomainMappingList{}
+	case FileGateways:
+		return &GatewayList{}
+	case FileHTTPRoutes:
+		return &HTTPRouteList{}
 	case FileTraffic:
 		return &Traffic{}
 	}
