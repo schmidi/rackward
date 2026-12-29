@@ -214,7 +214,7 @@ func TestFetch(t *testing.T) {
 		switch f := files[r.URL.Path]; f {
 		case FileIngresses:
 			http.Error(w, "forbidden", http.StatusForbidden)
-		case FileDomains, FileGateways, FileHTTPRoutes, "":
+		case FileDomains, FileGateways, FileListenerSets, FileHTTPRoutes, "":
 			http.NotFound(w, r)
 		default: // one object per page
 			var l struct {

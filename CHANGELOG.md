@@ -14,7 +14,7 @@ source carries; set it to the new number with the release's section.
   volumes, shared folders with their sizes, storage pools, drives and the firmware update it offers. Apps, containers
   and VMs aren't read yet. Built from recorded answers, not tried on a NAS yet: please tell us how it goes on yours.
 - **Kubernetes: the Gateway API.** Names from `HTTPRoute`s now get uptime checks, certificates and their place on the Cluster page,
-  like Ingress names. A role made before needs `gateways` and `httproutes` added (setup guide §8b). Not tried on a real cluster yet.
+  like Ingress names. A role made before needs `gateways`, `listenersets` and `httproutes` added (setup guide §8b). Not tried on a real cluster yet.
 
 ## v1.31.0 — 2026-12-29
 

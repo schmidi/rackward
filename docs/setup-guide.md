@@ -1869,7 +1869,7 @@ name leads to which app and what each app uses (decision 0139). Nodes merge with
    kubectl create namespace rackward
    kubectl create serviceaccount rackward -n rackward
    kubectl create clusterrole rackward-read --verb=get,list \
-     --resource=nodes,pods,services,deployments.apps,statefulsets.apps,daemonsets.apps,ingresses.networking.k8s.io,gateways.gateway.networking.k8s.io,httproutes.gateway.networking.k8s.io
+     --resource=nodes,pods,services,deployments.apps,statefulsets.apps,daemonsets.apps,ingresses.networking.k8s.io,gateways.gateway.networking.k8s.io,listenersets.gateway.networking.k8s.io,httproutes.gateway.networking.k8s.io
    kubectl create clusterrolebinding rackward-read --clusterrole=rackward-read --serviceaccount=rackward:rackward
    ```
 
@@ -1910,7 +1910,7 @@ answer is decoded.
 resolve it, as your own computer does, to a private address or your router's; a name that leads to a tunnel or another public proxy isn't checked. For the certificates Rackward connects
 to port 443 of the cluster. A NodePort or LoadBalancer port is checked under its app.
 
-**Gateway API** (decision 0185): if you set up the role before, run `kubectl delete clusterrole rackward-read` and the `create clusterrole` line again.
+**Gateway API** (decision 0185): if you set up the role before, run `kubectl delete clusterrole rackward-read` and the `create clusterrole` line again. Routes on a `ListenerSet` are read too.
 
 **Not read yet:** Traefik's `IngressRoute`, `GRPCRoute` and `TLSRoute`, volumes. An app that names another one by its short name (`db`) gets no line on the Cluster page.
 

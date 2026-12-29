@@ -48,8 +48,9 @@ const (
 	FileDomains      = "domainmappings.json" // Knative, when the cluster has it
 	FileGateways     = "gateways.json"       // Gateway API, when the cluster has it
 	FileHTTPRoutes   = "httproutes.json"
-	FileTraffic      = "traffic.json" // Istio's numbers, from the Prometheus given
-	FileCerts        = "certs.json"   // what the cluster serves for its HTTPS names, when health is due
+	FileListenerSets = "listenersets.json" // listeners kept apart from their Gateway
+	FileTraffic      = "traffic.json"      // Istio's numbers, from the Prometheus given
+	FileCerts        = "certs.json"        // what the cluster serves for its HTTPS names, when health is due
 
 	FileMissing = "_missing.txt"
 )
@@ -79,8 +80,8 @@ func init() {
 type part struct {
 	file, path string
 	required   bool
-	extra      bool   // not part of every cluster: a 404 is no problem
-	group      string // of an extra part: with the group there, a refusal is a warning
+	extra      bool // not part of every cluster: a 404 is no problem
+	warnDenied bool // of an extra part: a refusal is a warning when the cluster has the list
 	name       string
 }
 
@@ -95,8 +96,9 @@ var apiParts = []part{
 	{file: FileStatefulSets, path: "/apis/apps/v1/statefulsets", name: "statefulsets"},
 	{file: FileDaemonSets, path: "/apis/apps/v1/daemonsets", name: "daemonsets"},
 	{file: FileDomains, path: "/apis/serving.knative.dev/v1beta1/domainmappings", extra: true, name: "Knative domain mappings"},
-	{file: FileGateways, path: gatewayAPI + "/v1/gateways", extra: true, group: gatewayAPI, name: "Gateways"},
-	{file: FileHTTPRoutes, path: gatewayAPI + "/v1/httproutes", extra: true, group: gatewayAPI, name: "HTTPRoutes"},
+	{file: FileGateways, path: gatewayAPI + "/v1/gateways", extra: true, warnDenied: true, name: "Gateways"},
+	{file: FileListenerSets, path: gatewayAPI + "/v1/listenersets", extra: true, warnDenied: true, name: "ListenerSets"},
+	{file: FileHTTPRoutes, path: gatewayAPI + "/v1/httproutes", extra: true, warnDenied: true, name: "HTTPRoutes"},
 }
 
 // trafficQuery is the one question asked of Prometheus: the requests between workloads in the last hour, as Istio counts them.
@@ -363,14 +365,31 @@ func (c *Client) list(ctx context.Context, path string) ([]byte, error) {
 }
 
 // refused: the login may not read a list the cluster does have. A server says 403 for a list it doesn't have too, so it is
-// asked for the list's group, which every login may see.
+// asked what the list's group holds, which every login may see.
 func (c *Client) refused(ctx context.Context, p part, err error) bool {
 	var se *httpx.StatusError
-	if p.group == "" || !errors.As(err, &se) || se.Code != http.StatusForbidden {
+	if !p.warnDenied || !errors.As(err, &se) || se.Code != http.StatusForbidden {
 		return false
 	}
-	_, err = httpx.Get(ctx, c.hc, c.base+p.group)
-	return err == nil
+	at := strings.LastIndex(p.path, "/")
+	body, err := httpx.Get(ctx, c.hc, c.base+p.path[:at])
+	if err != nil {
+		return false
+	}
+	var have struct {
+		Resources []struct {
+			Name string `json:"name"`
+		} `json:"resources"`
+	}
+	if json.Unmarshal(body, &have) != nil {
+		return false
+	}
+	for _, r := range have.Resources {
+		if r.Name == p.path[at+1:] {
+			return true
+		}
+	}
+	return false
 }
 
 // notThere: the server has no such list, or doesn't say so to a login that may not read it.
