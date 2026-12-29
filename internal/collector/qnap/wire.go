@@ -19,19 +19,19 @@ import (
 
 // System is manaRequest.cgi?subfunc=sysinfo.
 type System struct {
-	Model    string `json:"model"`
-	OS       string `json:"os,omitempty"` // "QuTS hero"; QTS sends no name
-	Version  string `json:"version"`
-	Number   string `json:"number,omitempty"`
-	Build    string `json:"build,omitempty"`
-	Hostname string `json:"hostname,omitempty" scrub:"host"`
-	Serial   string `json:"serial,omitempty" scrub:"serial"`
-	CPUUsage string `json:"cpu_usage,omitempty"`    // "12.8 %"
-	MemTotal string `json:"total_memory,omitempty"` // MB
-	MemFree  string `json:"free_memory,omitempty"`
-	Uptime   Uptime `json:"uptime"`
-	Bonds    string `json:"bonding_cnt,omitempty"`
-	NICs     []NIC  `json:"nics,omitempty"`
+	Model    string  `json:"model"`
+	OS       string  `json:"os,omitempty"` // "QuTS hero"; QTS sends no name
+	Version  string  `json:"version"`
+	Number   string  `json:"number,omitempty"`
+	Build    string  `json:"build,omitempty"`
+	Hostname string  `json:"hostname,omitempty" scrub:"host"`
+	Serial   string  `json:"serial,omitempty" scrub:"serial"`
+	CPUUsage string  `json:"cpu_usage,omitempty"`    // "12.8 %"
+	MemTotal string  `json:"total_memory,omitempty"` // MB
+	MemFree  string  `json:"free_memory,omitempty"`
+	Uptime   Uptime  `json:"uptime"`
+	NICs     []NIC   `json:"nics,omitempty"`
+	Trunks   []Trunk `json:"trunks,omitempty"`
 }
 
 // Uptime is how long the NAS has been running.
@@ -51,6 +51,17 @@ type NIC struct {
 	MAC    string `json:"mac,omitempty"`
 	IP     string `json:"ip,omitempty"`
 	Mask   string `json:"mask,omitempty"`
+}
+
+// Trunk is ports bundled into one (bonding_list). The NAS then repeats the
+// trunk's address and MAC on every member.
+type Trunk struct {
+	Name    string   `json:"name"`
+	Label   string   `json:"label,omitempty"`
+	Status  string   `json:"status,omitempty"` // "1": up
+	IP      string   `json:"ip,omitempty"`
+	Mask    string   `json:"mask,omitempty"`
+	Members []string `json:"members,omitempty"` // NIC names
 }
 
 // Update is sys/sysRequest.cgi?subfunc=firm_update.
@@ -188,6 +199,16 @@ func systemFrom(b []byte) (*System, error) {
 		Hostname string `xml:"hostname"`
 		Root     struct {
 			Fields []element `xml:",any"`
+			Trunks []struct {
+				Name    string `xml:"ifname"`
+				Label   string `xml:"dname"`
+				Status  string `xml:"if_status"`
+				IP      string `xml:"if_ip"`
+				Mask    string `xml:"if_mask"`
+				Members struct {
+					All []element `xml:",any"`
+				} `xml:"if_member_info"`
+			} `xml:"bonding_list>bonding_info"`
 		} `xml:"func>ownContent>root"`
 	}
 	if err := decodeXML(b, &a); err != nil {
@@ -202,10 +223,20 @@ func systemFrom(b []byte) (*System, error) {
 	}
 	s := &System{Model: a.Model, OS: a.OS, Version: a.Version, Number: a.Number, Build: a.Build,
 		Hostname: f["server_name"], Serial: f["serial_number"], CPUUsage: f["cpu_usage"],
-		MemTotal: f["total_memory"], MemFree: f["free_memory"], Bonds: f["bonding_cnt"],
+		MemTotal: f["total_memory"], MemFree: f["free_memory"],
 		Uptime: Uptime{Days: f["uptime_day"], Hours: f["uptime_hour"], Minutes: f["uptime_min"], Seconds: f["uptime_sec"]}}
 	if s.Hostname == "" {
 		s.Hostname = a.Hostname
+	}
+	for _, t := range a.Root.Trunks {
+		x := Trunk{Name: strings.TrimSpace(t.Name), Label: strings.TrimSpace(t.Label), Status: strings.TrimSpace(t.Status),
+			IP: strings.TrimSpace(t.IP), Mask: strings.TrimSpace(t.Mask)}
+		for _, m := range t.Members.All {
+			x.Members = append(x.Members, strings.TrimSpace(m.Value))
+		}
+		if x.Name != "" {
+			s.Trunks = append(s.Trunks, x)
+		}
 	}
 	n, _ := strconv.Atoi(f["nic_cnt"])
 	for i := 1; i <= min(n, maxNICs); i++ {
