@@ -11,39 +11,67 @@ import (
 	"github.com/Bestbow35/rackward/internal/model"
 )
 
-// The Gateway API (decision 0185): an HTTPRoute hangs on the listeners of a Gateway and leads its names to services.
+// The Gateway API (decision 0185): an HTTPRoute hangs on the listeners of a Gateway, or of a
+// ListenerSet that adds some to a Gateway, and leads its names to services.
 
-// listeners are the listeners of g a route hangs on by ref.
-func listeners(g *Gateway, ref ParentRef) []Listener {
-	var out []Listener
-	for _, l := range g.Spec.Listeners {
-		if (ref.SectionName == "" || ref.SectionName == l.Name) && (ref.Port == 0 || ref.Port == l.Port) {
-			out = append(out, l)
-		}
-	}
-	return out
+// parents are what a route can hang on, by namespace/name.
+type parents struct {
+	gateways map[string]*Gateway
+	sets     map[string]*ListenerSet
 }
 
-// attachment is what the Gateways say of a route: the names it answers, those served over HTTPS, and where.
+func parentsOf(gateways []Gateway, sets []ListenerSet) parents {
+	p := parents{map[string]*Gateway{}, map[string]*ListenerSet{}}
+	for i := range gateways {
+		p.gateways[gateways[i].Metadata.Namespace+"/"+gateways[i].Metadata.Name] = &gateways[i]
+	}
+	for i := range sets {
+		p.sets[sets[i].Metadata.Namespace+"/"+sets[i].Metadata.Name] = &sets[i]
+	}
+	return p
+}
+
+// find gives the listeners a route in ns hangs on by ref, and the addresses they are answered at. A ListenerSet's are its
+// Gateway's.
+func (p parents) find(ns string, ref ParentRef) (on []Listener, ips []string) {
+	key := cmp.Or(ref.Namespace, ns) + "/" + ref.Name
+	var all []Listener
+	var g *Gateway
+	if ref.Kind == "ListenerSet" {
+		if set := p.sets[key]; set != nil {
+			all = set.Spec.Listeners
+			g = p.gateways[cmp.Or(set.Spec.ParentRef.Namespace, set.Metadata.Namespace)+"/"+set.Spec.ParentRef.Name]
+		}
+	} else if g = p.gateways[key]; g != nil {
+		all = g.Spec.Listeners
+	}
+	for _, l := range all {
+		if (ref.SectionName == "" || ref.SectionName == l.Name) && (ref.Port == 0 || ref.Port == l.Port) {
+			on = append(on, l)
+		}
+	}
+	if g != nil {
+		ips = addresses(g)
+	}
+	return on, ips
+}
+
+// attachment is what a route's parents say of a route: the names it answers, those served over HTTPS, and where.
 type attachment struct {
 	hosts []string
 	tls   map[string]bool
 	at    map[string][]string // name → the Gateways' addresses
 }
 
-// attach follows a route to its Gateways. A route that hangs on none (a service mesh's, or one every Gateway refused) answers
+// attach follows a route to its parents. A route that hangs on no Gateway or ListenerSet (a service mesh's, or one every Gateway refused) answers
 // no name from outside.
-func attach(r *HTTPRoute, gateways map[string]*Gateway) attachment {
+func attach(r *HTTPRoute, from parents) attachment {
 	a := attachment{tls: map[string]bool{}, at: map[string][]string{}}
 	for _, ref := range r.Spec.ParentRefs {
-		if ref.Kind != "" && ref.Kind != "Gateway" || refused(r, ref) {
+		if ref.Kind != "" && ref.Kind != "Gateway" && ref.Kind != "ListenerSet" || refused(r, ref) {
 			continue
 		}
-		var on []Listener
-		var ips []string
-		if g := gateways[cmp.Or(ref.Namespace, r.Metadata.Namespace)+"/"+ref.Name]; g != nil {
-			on, ips = listeners(g, ref), addresses(g)
-		}
+		on, ips := from.find(r.Metadata.Namespace, ref)
 		names := r.Spec.Hostnames
 		if len(names) == 0 { // then the listeners' names are the route's
 			for _, l := range on {
@@ -108,25 +136,21 @@ func addresses(g *Gateway) []string {
 	return out
 }
 
-func gatewaysByName(gateways []Gateway) map[string]*Gateway {
-	out := map[string]*Gateway{}
-	for i := range gateways {
-		out[gateways[i].Metadata.Namespace+"/"+gateways[i].Metadata.Name] = &gateways[i]
-	}
-	return out
-}
-
 // gatewayAddresses says where each name of an HTTPRoute is answered.
 func gatewayAddresses(raw collector.Raw) (map[string][]string, error) {
 	var gateways GatewayList
 	if err := unmarshal(raw, FileGateways, &gateways, false); err != nil {
 		return nil, err
 	}
+	var sets ListenerSetList
+	if err := unmarshal(raw, FileListenerSets, &sets, false); err != nil {
+		return nil, err
+	}
 	var routes HTTPRouteList
 	if err := unmarshal(raw, FileHTTPRoutes, &routes, false); err != nil {
 		return nil, err
 	}
-	all, out := gatewaysByName(gateways.Items), map[string][]string{}
+	all, out := parentsOf(gateways.Items, sets.Items), map[string][]string{}
 	for i := range routes.Items {
 		for h, ips := range attach(&routes.Items[i], all).at {
 			out[h] = ips
@@ -136,9 +160,9 @@ func gatewayAddresses(raw collector.Raw) (map[string][]string, error) {
 }
 
 // httpRoute are the routes of an HTTPRoute; its links are added.
-func (l *linker) httpRoute(source, entry string, r *HTTPRoute, gateways map[string]*Gateway) []model.Route {
+func (l *linker) httpRoute(source, entry string, r *HTTPRoute, from parents) []model.Route {
 	ns := r.Metadata.Namespace
-	a := attach(r, gateways)
+	a := attach(r, from)
 	var out []model.Route
 	seen := map[string]bool{}
 	for _, host := range a.hosts {

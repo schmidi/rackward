@@ -52,6 +52,10 @@ func parseWithFilter(name string, raw collector.Raw, namespaces map[string]bool)
 	if err := unmarshal(raw, FileGateways, &gateways, false); err != nil {
 		return nil, err
 	}
+	var listenerSets ListenerSetList
+	if err := unmarshal(raw, FileListenerSets, &listenerSets, false); err != nil {
+		return nil, err
+	}
 	var httpRoutes HTTPRouteList
 	if err := unmarshal(raw, FileHTTPRoutes, &httpRoutes, false); err != nil {
 		return nil, err
@@ -195,7 +199,7 @@ func parseWithFilter(name string, raw collector.Raw, namespaces map[string]bool)
 			snap.Routes = append(snap.Routes, links.ingress(name, entry, &ing)...)
 		}
 	}
-	attached := gatewaysByName(gateways.Items)
+	attached := parentsOf(gateways.Items, listenerSets.Items)
 	for i := range httpRoutes.Items {
 		if r := &httpRoutes.Items[i]; in(r.Metadata.Namespace) {
 			snap.Routes = append(snap.Routes, links.httpRoute(name, entry, r, attached)...)

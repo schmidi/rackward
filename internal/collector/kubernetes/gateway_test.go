@@ -19,12 +19,17 @@ const gateways = `{"items":[{"metadata":{"name":"edge","namespace":"infra"},"spe
  {"name":"web","port":80,"protocol":"HTTP"},{"name":"secure","port":443,"protocol":"HTTPS","hostname":"*.example.internal"}]},
  "status":{"addresses":[{"type":"IPAddress","value":"10.0.0.200"}]}}]}`
 
+const listenerSets = `{"items":[{"metadata":{"name":"home","namespace":"apps"},"spec":{"parentRef":{"name":"edge","namespace":"infra"},
+ "listeners":[{"name":"https","port":443,"protocol":"HTTPS","hostname":"home.example.internal","tls":{"mode":"Terminate"}}]}}]}`
+
 const httpRoutes = `{"items":[
  {"metadata":{"name":"shop","namespace":"apps"},"spec":{"parentRefs":[{"name":"edge","namespace":"infra"}],"hostnames":["Store.example.internal"],
   "rules":[{"matches":[{"path":{"type":"PathPrefix","value":"/api/"},"headers":[{"name":"x-key","value":"hunter2"}]}],
   "backendRefs":[{"name":"shop","port":8080},{"name":"old","port":8080,"weight":0}]}]}},
  {"metadata":{"name":"redirect","namespace":"apps"},"spec":{"parentRefs":[{"name":"edge","namespace":"infra","sectionName":"web"}],
   "hostnames":["store.example.internal"],"rules":[{"filters":[{"type":"RequestRedirect"}]}]}},
+ {"metadata":{"name":"home","namespace":"apps"},"spec":{"parentRefs":[{"kind":"ListenerSet","name":"home","sectionName":"https"}],
+  "rules":[{"backendRefs":[{"group":"","kind":"Service","name":"shop","port":3000,"weight":1}]}]}},
  {"metadata":{"name":"mesh","namespace":"apps"},"spec":{"parentRefs":[{"kind":"Service","name":"shop"}],"rules":[{"backendRefs":[{"name":"shop"}]}]}},
  {"metadata":{"name":"no","namespace":"apps"},"spec":{"parentRefs":[{"name":"edge","namespace":"infra"}],"hostnames":["no.example.internal"],
   "rules":[{"backendRefs":[{"name":"shop"}]}]},"status":{"parents":[{"parentRef":{"name":"edge","namespace":"infra"},
@@ -33,7 +38,7 @@ const httpRoutes = `{"items":[
 func withGateway(t *testing.T) collector.Raw {
 	t.Helper()
 	raw := fixtures(t)
-	for file, body := range map[string]string{FileGateways: gateways, FileHTTPRoutes: httpRoutes} {
+	for file, body := range map[string]string{FileGateways: gateways, FileListenerSets: listenerSets, FileHTTPRoutes: httpRoutes} {
 		b, err := reencode([]byte(body), file)
 		if err != nil {
 			t.Fatal(err)
@@ -53,11 +58,12 @@ func TestGatewayRoutes(t *testing.T) {
 	}
 	var routes []string
 	for _, r := range snap.Routes {
-		if r.Host == "store.example.internal" || r.Host == "no.example.internal" || r.Name == "apps/mesh" {
+		if r.Host == "store.example.internal" || r.Host == "no.example.internal" || r.Name == "apps/mesh" || r.Name == "apps/home" {
 			routes = append(routes, r.Name+" "+r.Host+r.Path+" "+r.Backend+" "+strconv.FormatBool(r.TLS))
 		}
 	}
-	if want := []string{"apps/shop store.example.internal/api shop.apps.svc:8080 true"}; !slices.Equal(routes, want) {
+	if want := []string{"apps/home home.example.internal shop.apps.svc:3000 true",
+		"apps/shop store.example.internal/api shop.apps.svc:8080 true"}; !slices.Equal(routes, want) {
 		t.Errorf("routes: %q", routes)
 	}
 	linked := false
@@ -71,19 +77,19 @@ func TestGatewayRoutes(t *testing.T) {
 		t.Errorf("entrances %v", snap.Clusters[0].Entrances)
 	}
 	at, err := gatewayAddresses(withGateway(t))
-	if err != nil || !slices.Equal(at["store.example.internal"], []string{"10.0.0.200"}) {
+	if err != nil || !slices.Equal(at["home.example.internal"], []string{"10.0.0.200"}) || !slices.Equal(at["store.example.internal"], []string{"10.0.0.200"}) {
 		t.Errorf("asked at %v, %v", at, err)
 	}
 }
 
-// A refusal is a warning only when the cluster has the Gateway API: it says the same of a list it doesn't have.
+// A refusal is a warning only when the cluster has the list: it says the same of one it doesn't have.
 func TestGatewayRefused(t *testing.T) {
 	for _, has := range []bool{true, false} {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			switch {
-			case r.URL.Path == gatewayAPI && has:
-				_, _ = w.Write([]byte(`{"name":"gateway.networking.k8s.io"}`))
-			case r.URL.Path == gatewayAPI:
+			case r.URL.Path == gatewayAPI+"/v1" && has:
+				_, _ = w.Write([]byte(`{"resources":[{"name":"gateways"},{"name":"httproutes"}]}`))
+			case r.URL.Path == gatewayAPI+"/v1":
 				http.NotFound(w, r)
 			case strings.HasPrefix(r.URL.Path, gatewayAPI):
 				http.Error(w, "forbidden", http.StatusForbidden)
@@ -101,7 +107,7 @@ func TestGatewayRefused(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := string(raw[FileMissing]); strings.Contains(got, "Gateways") != has || strings.Contains(got, "HTTPRoutes") != has {
+		if got := string(raw[FileMissing]); strings.Contains(got, "Gateways") != has || strings.Contains(got, "HTTPRoutes") != has || strings.Contains(got, "ListenerSets") {
 			t.Errorf("with the group %v: %q", has, got)
 		}
 	}

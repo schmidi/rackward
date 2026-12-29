@@ -293,6 +293,20 @@ type Gateway struct {
 	} `json:"status"`
 }
 
+// ListenerSetList is GET /apis/gateway.networking.k8s.io/v1/listenersets.
+type ListenerSetList struct {
+	Items []ListenerSet `json:"items"`
+}
+
+// ListenerSet adds listeners to a Gateway, often one per app; routes hang on it instead.
+type ListenerSet struct {
+	Metadata ObjectMeta `json:"metadata"`
+	Spec     struct {
+		ParentRef ParentRef  `json:"parentRef"`
+		Listeners []Listener `json:"listeners,omitempty"`
+	} `json:"spec"`
+}
+
 // Listener is one port a Gateway takes requests on; its certificates' names are not read.
 type Listener struct {
 	Name     string `json:"name,omitempty"`
@@ -329,7 +343,7 @@ type HTTPRoute struct {
 	} `json:"status"`
 }
 
-// ParentRef names the Gateway, and maybe the listener, a route hangs on.
+// ParentRef names the Gateway or ListenerSet, and maybe the listener, something hangs on.
 type ParentRef struct {
 	Kind        string `json:"kind,omitempty"`
 	Namespace   string `json:"namespace,omitempty"`
@@ -381,6 +395,8 @@ func WireType(file string) any {
 		return &DomainMappingList{}
 	case FileGateways:
 		return &GatewayList{}
+	case FileListenerSets:
+		return &ListenerSetList{}
 	case FileHTTPRoutes:
 		return &HTTPRouteList{}
 	case FileTraffic:
