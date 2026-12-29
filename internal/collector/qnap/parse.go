@@ -119,23 +119,36 @@ func parse(name string, raw collector.Raw, host string) (*collector.Snapshot, er
 }
 
 func parseNICs(snap *collector.Snapshot, sys *System) {
+	trunkOf := map[string]string{}
+	for _, t := range sys.Trunks {
+		for _, m := range t.Members {
+			trunkOf[m] = t.Name
+		}
+		snap.Interfaces = append(snap.Interfaces, model.Interface{DeviceKey: devKey, Name: t.Name, Label: t.Label,
+			Kind: model.IfBond, OperUp: t.Status == "1", Source: Kind})
+		addAddress(snap, t.Name, t.IP, t.Mask)
+	}
 	for _, n := range sys.NICs {
 		name := n.Name
 		if name == "" {
 			name = "eth" + strconv.Itoa(n.Index-1)
 		}
 		snap.Interfaces = append(snap.Interfaces, model.Interface{DeviceKey: devKey, Name: name, Label: n.Label,
-			Kind: model.IfEthernet, MAC: model.MustMAC(n.MAC), PortIndex: n.Index, OperUp: n.Status == "1", Source: Kind})
-		ip, err := netip.ParseAddr(n.IP)
-		if err != nil || ip.IsUnspecified() || ip.IsLoopback() || ip.IsLinkLocalUnicast() {
-			continue
+			Kind: model.IfEthernet, MAC: model.MustMAC(n.MAC), PortIndex: n.Index, OperUp: n.Status == "1",
+			BondParent: trunkOf[name], Source: Kind})
+		if trunkOf[name] == "" { // a member's address is the trunk's
+			addAddress(snap, name, n.IP, n.Mask)
 		}
-		snap.Addresses = append(snap.Addresses, model.Address{DeviceKey: devKey, Interface: name, IP: ip.String(),
-			PrefixLen: model.MaskBits(n.Mask), Source: Kind})
 	}
-	if atoi(sys.Bonds) > 0 {
-		snap.Warnf("port trunking is on: the trunks themselves aren't read yet")
+}
+
+func addAddress(snap *collector.Snapshot, port, address, mask string) {
+	ip, err := netip.ParseAddr(address)
+	if err != nil || ip.IsUnspecified() || ip.IsLoopback() || ip.IsLinkLocalUnicast() {
+		return
 	}
+	snap.Addresses = append(snap.Addresses, model.Address{DeviceKey: devKey, Interface: port, IP: ip.String(),
+		PrefixLen: model.MaskBits(mask), Source: Kind})
 }
 
 func parseUsage(snap *collector.Snapshot, sys *System) {

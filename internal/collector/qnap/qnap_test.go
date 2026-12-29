@@ -149,6 +149,38 @@ func TestOnlyReads(t *testing.T) {
 	}
 }
 
+// A trunk's members repeat its address: it is listed once, on the trunk.
+func TestTrunk(t *testing.T) {
+	s, err := systemFrom([]byte(`<QDocRoot><authPassed>1</authPassed><model><displayModelName>TS-864eU</displayModelName></model>
+<func><ownContent><root><nic_cnt>2</nic_cnt>
+<ifname1>eth0</ifname1><eth_status1>1</eth_status1><eth_ip1>10.0.0.24</eth_ip1><eth_mask1>255.255.255.0</eth_mask1>
+<ifname2>eth1</ifname2><eth_status2>1</eth_status2><eth_ip2>10.0.0.24</eth_ip2><eth_mask2>255.255.255.0</eth_mask2>
+<bonding_list><bonding_info><ifname>bond0</ifname><dname>Adapter 1+2</dname><if_status>1</if_status><if_ip>10.0.0.24</if_ip>
+<if_mask>255.255.255.0</if_mask><if_member_info><if_member1>eth0</if_member1><if_member2>eth1</if_member2></if_member_info>
+</bonding_info></bonding_list></root></ownContent></func></QDocRoot>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := collector.Raw{}
+	if raw[FileSystem], err = encode(s); err != nil {
+		t.Fatal(err)
+	}
+	snap, err := Parse("nas-03", raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ifs := map[string]model.Interface{}
+	for _, i := range snap.Interfaces {
+		ifs[i.Name] = i
+	}
+	if len(ifs) != 3 || ifs["bond0"].Kind != model.IfBond || ifs["eth0"].BondParent != "bond0" || ifs["eth1"].BondParent != "bond0" {
+		t.Errorf("interfaces %+v", snap.Interfaces)
+	}
+	if len(snap.Addresses) != 1 || snap.Addresses[0].Interface != "bond0" {
+		t.Errorf("addresses %+v", snap.Addresses)
+	}
+}
+
 func TestSystemXML(t *testing.T) {
 	s, err := systemFrom([]byte(`<?xml version="1.0"?><QDocRoot><authPassed><![CDATA[1]]></authPassed>
 <model><displayModelName><![CDATA[TS-464]]></displayModelName></model><firmware><version><![CDATA[5.2.0]]></version></firmware>

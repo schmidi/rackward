@@ -1588,7 +1588,8 @@ Rackward sends only these exact queries:
 | `disk/disk_manage.cgi?func=extra_get&…` | storage pools, and which volume is on which |
 | `sys/sysRequest.cgi?subfunc=firm_update` | firmware update |
 
-Not read yet: apps (QPKG), Container Station, Virtualization Station, backup jobs, port trunks. For containers, add
+Not read yet: apps (QPKG), Container Station, Virtualization Station, backup jobs. QTS doesn't say at what speed a port is linked (only
+what it can do), so none is shown; adding the NAS as an SNMP source as well should give it. For containers, add
 the NAS's Docker with a read-only socket proxy (§8).
 
 ### Create access
