@@ -315,7 +315,7 @@ type Collectors struct {
 	FritzBox []FritzBox `yaml:"fritzbox"`
 	// Velop is a Linksys Velop mesh over JNAP (decision 0137).
 	Velop []Velop `yaml:"velop"`
-	// EdgeOS is a Ubiquiti EdgeRouter over its web UI's API (decision 0183).
+	// EdgeOS is a Ubiquiti EdgeRouter over its web UI's API (decision 0180).
 	EdgeOS []EdgeOS `yaml:"edgeos"`
 	// Backups (M18, decision 0033).
 	PBS          []PBS          `yaml:"pbs"`
