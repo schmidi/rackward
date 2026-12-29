@@ -33,7 +33,11 @@ func TestDeviceShares(t *testing.T) {
 	}}
 	srv := apiServer(t, Deps{Data: data, Auth: AuthConfig{Mode: AuthNone}})
 	_, body := do(t, nil, "GET", srv.URL+"/api/devices/"+id, "")
-	got := decode[DeviceDetail](t, body).Shares
+	det := decode[DeviceDetail](t, body)
+	got := det.Shares
+	if v := det.Volumes; len(v) != 2 || v[0].Name != "DataVol1" || *v[0].Used != 60 || *v[0].Free != 40 || *v[1].Free != 0 {
+		t.Errorf("volumes %+v", v)
+	}
 	if len(got) != 3 || got[0].Name != "media" || got[1].Name != "backup" || got[2].Name != "plain" {
 		t.Fatalf("shares %+v", got)
 	}

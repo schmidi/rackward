@@ -25,16 +25,17 @@ type storageData interface {
 }
 
 // shares lists a device's shared folders and datasets, by where they are and
-// name. A failure leaves them out.
-func (s *server) shares(ctx context.Context, device string) []FolderDTO {
+// name, and the volumes, arrays and pools they are on. A failure leaves them
+// out.
+func (s *server) shares(ctx context.Context, device string) (folders, volumes []FolderDTO) {
 	data, ok := s.data.(storageData)
 	if !ok {
-		return nil
+		return nil, nil
 	}
 	areas, err := data.StorageAreas(ctx)
 	if err != nil {
 		s.log.Warn("api: device shares", "err", err)
-		return nil
+		return nil, nil
 	}
 	// Volumes, arrays and pools with no room left: a share on one has 0 free,
 	// which is otherwise how "not said" looks.
@@ -44,7 +45,7 @@ func (s *server) shares(ctx context.Context, device string) []FolderDTO {
 			full[a.Source+"|"+a.Name] = true
 		}
 	}
-	var out []FolderDTO
+	on := map[string]bool{}
 	for _, a := range areas {
 		if a.DeviceID != device || (a.Kind != model.AreaShare && a.Kind != model.AreaDataset) {
 			continue
@@ -56,8 +57,14 @@ func (s *server) shares(ctx context.Context, device string) []FolderDTO {
 		if a.Available > 0 || a.Kind == model.AreaDataset || full[a.Source+"|"+a.In] {
 			x.Free = &a.Available
 		}
-		out = append(out, x)
+		folders = append(folders, x)
+		on[a.Source+"|"+a.In] = true
 	}
-	slices.SortStableFunc(out, func(a, b FolderDTO) int { return cmp.Or(cmp.Compare(a.In, b.In), cmp.Compare(a.Name, b.Name)) })
-	return out
+	for _, a := range areas {
+		if a.DeviceID == device && a.Holder() && !a.Unsized && on[a.Source+"|"+a.Name] {
+			volumes = append(volumes, FolderDTO{Name: a.Name, Source: a.Source, Used: &a.Used, Free: &a.Available})
+		}
+	}
+	slices.SortStableFunc(folders, func(a, b FolderDTO) int { return cmp.Or(cmp.Compare(a.In, b.In), cmp.Compare(a.Name, b.Name)) })
+	return folders, volumes
 }

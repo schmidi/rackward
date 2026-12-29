@@ -48,7 +48,6 @@
   "Exposure": "Außenzugriff",
   "Finish rearranging": "Anordnen beenden",
   "Floor plans": "Grundrisse",
-  "Folders on the same volume or pool share its free space.": "Ordner auf demselben Volume oder Pool teilen sich dessen freien Speicher.",
   "Forgot your password?": "Passwort vergessen?",
   "Free": "Frei",
   "Get started": "Erste Schritte",
@@ -176,7 +175,6 @@
   "Users and access": "Benutzer und Zugang",
   "Usual order": "Übliche Reihenfolge",
   "View-only users, signing in with another app, API tokens, and programs that read Rackward.": "Nur-Lese-Benutzer, Anmeldung über eine andere App, API-Token und Programme, die Rackward auslesen.",
-  "Volume or pool": "Volume oder Pool",
   "Wall jacks, access points and Wi-Fi coverage.": "Wanddosen, Access Points und WLAN-Abdeckung.",
   "Welcome. Rackward has no account yet: the one you create now is the only login to this server. Do it before anyone else on your network opens this page.": "Willkommen. Rackward hat noch kein Konto: Das, was du jetzt anlegst, ist der einzige Zugang zu diesem Server. Mach das, bevor jemand anderes in deinem Netzwerk diese Seite öffnet.",
   "What is plugged in where, and every device with its model, serial, addresses and place. One device's ports: the export button on its page.": "Was wo eingesteckt ist, und jedes Gerät mit Modell, Seriennummer, Adressen und Standort. Nur die Ports eines Geräts: über den Export-Knopf auf dessen Seite.",
@@ -207,5 +205,7 @@
   "view-only users, API tokens": "Nur-Lese-Benutzer, API-Token",
   "where the lab is read from": "woraus das Homelab gelesen wird",
   "{done} of {total} setup steps done": "{done} von {total} Einrichtungsschritten erledigt",
-  "{page} in the sidebar": "{page} in der Seitenleiste"
+  "{free} free": "{free} frei",
+  "{page} in the sidebar": "{page} in der Seitenleiste",
+  "{used} of {total} used": "{used} von {total} belegt"
 }

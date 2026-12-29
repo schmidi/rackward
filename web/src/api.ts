@@ -284,6 +284,7 @@ export interface DeviceDetail extends DeviceDTO {
   health: HealthDTO[];
   health_badge?: HealthBadge;
   shares?: FolderDTO[]; // a NAS's shared folders or datasets (decision 0184)
+  volumes?: FolderDTO[]; // the volumes, arrays and pools those are on
   bmc?: BMCRef;
   bmc_of?: BMCHost;
 }

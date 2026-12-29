@@ -562,7 +562,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
             <VersionsCard deviceId={d.id} refresh={d.last_seen} />
             <ConfigsCard deviceId={d.id} refresh={d.last_seen} />
             <PowerCard deviceId={d.id} refresh={d.last_seen} />
-            <SharesCard shares={d.shares} />
+            <SharesCard shares={d.shares} volumes={d.volumes} health={d.health} />
             {d.health.length > 0 && (
               <section className="card">
                 <h3>
