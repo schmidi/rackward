@@ -200,11 +200,13 @@ func parseWithFilter(name string, raw collector.Raw, namespaces map[string]bool)
 		}
 	}
 	attached := parentsOf(gateways.Items, listenerSets.Items)
+	var byGateway []model.Route
 	for i := range httpRoutes.Items {
 		if r := &httpRoutes.Items[i]; in(r.Metadata.Namespace) {
-			snap.Routes = append(snap.Routes, links.httpRoute(name, entry, r, attached)...)
+			byGateway = append(byGateway, links.httpRoute(name, entry, r, attached)...)
 		}
 	}
+	snap.Routes = append(snap.Routes, oneByName(byGateway)...)
 	for _, d := range domains.Items {
 		if to := d.Metadata.Namespace + "/" + d.Spec.Ref.Name; ws.byID[to] != nil {
 			host := strings.ToLower(d.Metadata.Name)

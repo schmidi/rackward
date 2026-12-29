@@ -11,6 +11,8 @@ or lines on the Cluster page.
 - **`Gateway`, `ListenerSet` and `HTTPRoute` in `gateway.networking.k8s.io/v1`**, GET like the rest. A route counts when it hangs on a
   Gateway that didn't refuse it; a mesh's route (parent: a service) answers no name from outside.
 - A route on a `ListenerSet` takes its listeners from it and its address from the set's Gateway.
+- A route's proxy is its Gateway ("Gateway internal"), kept in the proxy field as `gateway:<namespace>/<name>`, so no
+  migration is needed. A name two Gateways lead to the same place is one row naming both.
 - Names: the route's, else its listeners'. HTTPS when an HTTPS listener it hangs on takes the name. A rule without backends
   (a redirect) and a backend of weight 0 are no route.
 - **A Gateway's addresses** are entrances too, and its names' certificates are read there, not at the Ingress controller.

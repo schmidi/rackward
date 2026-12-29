@@ -31,19 +31,23 @@ func parentsOf(gateways []Gateway, sets []ListenerSet) parents {
 	return p
 }
 
-// find gives the listeners a route in ns hangs on by ref, and the addresses they are answered at. A ListenerSet's are its
-// Gateway's.
-func (p parents) find(ns string, ref ParentRef) (on []Listener, ips []string) {
+// find gives the listeners a route in ns hangs on by ref, the Gateway they are on (namespace/name, "" when not known) and
+// the addresses it answers at. A ListenerSet's are its Gateway's.
+func (p parents) find(ns string, ref ParentRef) (on []Listener, gateway string, ips []string) {
 	key := cmp.Or(ref.Namespace, ns) + "/" + ref.Name
 	var all []Listener
 	var g *Gateway
 	if ref.Kind == "ListenerSet" {
 		if set := p.sets[key]; set != nil {
 			all = set.Spec.Listeners
-			g = p.gateways[cmp.Or(set.Spec.ParentRef.Namespace, set.Metadata.Namespace)+"/"+set.Spec.ParentRef.Name]
+			gateway = cmp.Or(set.Spec.ParentRef.Namespace, set.Metadata.Namespace) + "/" + set.Spec.ParentRef.Name
+			g = p.gateways[gateway]
 		}
-	} else if g = p.gateways[key]; g != nil {
-		all = g.Spec.Listeners
+	} else {
+		gateway = key
+		if g = p.gateways[key]; g != nil {
+			all = g.Spec.Listeners
+		}
 	}
 	for _, l := range all {
 		if (ref.SectionName == "" || ref.SectionName == l.Name) && (ref.Port == 0 || ref.Port == l.Port) {
@@ -53,7 +57,7 @@ func (p parents) find(ns string, ref ParentRef) (on []Listener, ips []string) {
 	if g != nil {
 		ips = addresses(g)
 	}
-	return on, ips
+	return on, gateway, ips
 }
 
 // attachment is what a route's parents say of a route: the names it answers, those served over HTTPS, and where.
@@ -61,17 +65,18 @@ type attachment struct {
 	hosts []string
 	tls   map[string]bool
 	at    map[string][]string // name → the Gateways' addresses
+	via   map[string][]string // name → the Gateways, namespace/name
 }
 
 // attach follows a route to its parents. A route that hangs on no Gateway or ListenerSet (a service mesh's, or one every Gateway refused) answers
 // no name from outside.
 func attach(r *HTTPRoute, from parents) attachment {
-	a := attachment{tls: map[string]bool{}, at: map[string][]string{}}
+	a := attachment{tls: map[string]bool{}, at: map[string][]string{}, via: map[string][]string{}}
 	for _, ref := range r.Spec.ParentRefs {
 		if ref.Kind != "" && ref.Kind != "Gateway" && ref.Kind != "ListenerSet" || refused(r, ref) {
 			continue
 		}
-		on, ips := from.find(r.Metadata.Namespace, ref)
+		on, gateway, ips := from.find(r.Metadata.Namespace, ref)
 		names := r.Spec.Hostnames
 		if len(names) == 0 { // then the listeners' names are the route's
 			for _, l := range on {
@@ -85,6 +90,9 @@ func attach(r *HTTPRoute, from parents) attachment {
 			}
 			if !slices.Contains(a.hosts, h) {
 				a.hosts = append(a.hosts, h)
+			}
+			if gateway != "" && !slices.Contains(a.via[h], gateway) {
+				a.via[h] = append(a.via[h], gateway)
 			}
 			for _, l := range on {
 				if strings.EqualFold(l.Protocol, "HTTPS") && covers(l.Hostname, h) {
@@ -190,7 +198,7 @@ func (l *linker) httpRoute(source, entry string, r *HTTPRoute, from parents) []m
 				for _, path := range paths {
 					if key := host + "|" + path + "|" + backend; !seen[key] {
 						seen[key] = true
-						out = append(out, model.Route{DeviceKey: entry, Proxy: Kind, Name: ns + "/" + r.Metadata.Name, Host: host,
+						out = append(out, model.Route{DeviceKey: entry, Proxy: model.ProxyGateway + strings.Join(a.via[host], ","), Name: ns + "/" + r.Metadata.Name, Host: host,
 							Path: path, Backend: backend, TLS: a.tls[host], Enabled: true, Source: source})
 					}
 				}
@@ -199,6 +207,27 @@ func (l *linker) httpRoute(source, entry string, r *HTTPRoute, from parents) []m
 				}
 			}
 		}
+	}
+	return out
+}
+
+// oneByName makes one route of those a name has through several HTTPRoutes to the same place, say one per Gateway: it
+// names all the Gateways.
+func oneByName(routes []model.Route) []model.Route {
+	at := map[string]int{}
+	var out []model.Route
+	for _, r := range routes {
+		i, ok := at[r.Key()]
+		if !ok {
+			at[r.Key()] = len(out)
+			out = append(out, r)
+			continue
+		}
+		via := append(strings.Split(strings.TrimPrefix(out[i].Proxy, model.ProxyGateway), ","),
+			strings.Split(strings.TrimPrefix(r.Proxy, model.ProxyGateway), ",")...)
+		slices.Sort(via)
+		out[i].Proxy = model.ProxyGateway + strings.Join(slices.DeleteFunc(slices.Compact(via), func(g string) bool { return g == "" }), ",")
+		out[i].TLS = out[i].TLS || r.TLS
 	}
 	return out
 }

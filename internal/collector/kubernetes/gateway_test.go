@@ -13,6 +13,7 @@ import (
 
 	"github.com/Bestbow35/rackward/internal/collector"
 	"github.com/Bestbow35/rackward/internal/config"
+	"github.com/Bestbow35/rackward/internal/model"
 )
 
 const gateways = `{"items":[{"metadata":{"name":"edge","namespace":"infra"},"spec":{"listeners":[
@@ -59,11 +60,11 @@ func TestGatewayRoutes(t *testing.T) {
 	var routes []string
 	for _, r := range snap.Routes {
 		if r.Host == "store.example.internal" || r.Host == "no.example.internal" || r.Name == "apps/mesh" || r.Name == "apps/home" {
-			routes = append(routes, r.Name+" "+r.Host+r.Path+" "+r.Backend+" "+strconv.FormatBool(r.TLS))
+			routes = append(routes, r.Proxy+" "+r.Name+" "+r.Host+r.Path+" "+r.Backend+" "+strconv.FormatBool(r.TLS))
 		}
 	}
-	if want := []string{"apps/home home.example.internal shop.apps.svc:3000 true",
-		"apps/shop store.example.internal/api shop.apps.svc:8080 true"}; !slices.Equal(routes, want) {
+	if want := []string{"gateway:infra/edge apps/home home.example.internal shop.apps.svc:3000 true",
+		"gateway:infra/edge apps/shop store.example.internal/api shop.apps.svc:8080 true"}; !slices.Equal(routes, want) {
 		t.Errorf("routes: %q", routes)
 	}
 	linked := false
@@ -110,5 +111,14 @@ func TestGatewayRefused(t *testing.T) {
 		if got := string(raw[FileMissing]); strings.Contains(got, "Gateways") != has || strings.Contains(got, "HTTPRoutes") != has || strings.Contains(got, "ListenerSets") {
 			t.Errorf("with the group %v: %q", has, got)
 		}
+	}
+}
+
+// A name that two Gateways answer for the same place is one route that names both.
+func TestTwoGateways(t *testing.T) {
+	got := oneByName([]model.Route{{Proxy: "gateway:network/internal", Host: "a.example.internal", Backend: "a.apps.svc:80"},
+		{Proxy: "gateway:network/external", Host: "a.example.internal", Backend: "a.apps.svc:80", TLS: true}})
+	if len(got) != 1 || got[0].Proxy != "gateway:network/external,network/internal" || !got[0].TLS || !got[0].OfCluster() {
+		t.Errorf("%+v", got)
 	}
 }
